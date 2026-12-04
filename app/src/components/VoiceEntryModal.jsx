@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { AppState, Modal } from 'react-native';
+import { AppState } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { FullWindowOverlay } from 'react-native-screens';
+import { OnboardingProvider } from '../contexts/OnboardingContext';
 import { voiceEntryNative } from '../services/voiceEntryNative';
 
-export default function VoiceEntryModal() {
+export default function VoiceEntryModal({ standalone = false }) {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -13,11 +15,15 @@ export default function VoiceEntryModal() {
     let mounted = true;
     async function openPendingEntry() {
       if (AppState.currentState !== 'active') return;
-      if ((await native.takePendingLaunch()) && mounted) setVisible(true);
+      const requested = await native.takePendingLaunch();
+      if (requested && mounted && AppState.currentState !== 'background') setVisible(true);
     }
     const check = () => { openPendingEntry().catch(() => {}); };
     const launch = native.addListener('onOpenVoiceEntry', check);
-    const foreground = AppState.addEventListener('change', check);
+    const foreground = AppState.addEventListener('change', state => {
+      if (state === 'background') setVisible(false);
+      else if (state === 'active') check();
+    });
     check();
 
     return () => {
@@ -29,12 +35,12 @@ export default function VoiceEntryModal() {
 
   if (!visible) return null;
   const { VoiceEntry } = require('../screens/VoiceEntryRoot');
-  const dismiss = () => setVisible(false);
+  const entry = <VoiceEntry onDismiss={() => setVisible(false)} />;
   return (
-    <Modal presentationStyle="fullScreen" onRequestClose={dismiss}>
+    <FullWindowOverlay unstable_accessibilityContainerViewIsModal>
       <SafeAreaProvider>
-        <VoiceEntry onDismiss={dismiss} />
+        {standalone ? <OnboardingProvider>{entry}</OnboardingProvider> : entry}
       </SafeAreaProvider>
-    </Modal>
+    </FullWindowOverlay>
   );
 }

@@ -5,11 +5,17 @@ import { requireOptionalNativeModule } from 'expo';
 import VoiceEntryModal from '../src/components/VoiceEntryModal';
 
 jest.mock('../src/screens/VoiceEntryRoot', () => ({ VoiceEntry: 'VoiceEntry' }));
+jest.mock('../src/contexts/OnboardingContext', () => ({
+  OnboardingProvider: ({ children }) => children,
+}));
+jest.mock('react-native-screens', () => ({
+  FullWindowOverlay: ({ children }) => children,
+}));
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaProvider: ({ children }) => children,
 }));
 
-test('the shortcut opens after foregrounding and can be opened again after closing', async () => {
+test('the shortcut can reopen after dismissal and closes when the app goes to the background', async () => {
   let pending = true;
   let onOpen, onStateChange, tree;
   const originalState = AppState.currentState;
@@ -42,6 +48,10 @@ test('the shortcut opens after foregrounding and can be opened again after closi
     pending = true;
     await act(async () => onOpen());
     expect(tree.root.findAllByType('VoiceEntry')).toHaveLength(1);
+
+    AppState.currentState = 'background';
+    await act(async () => onStateChange('background'));
+    expect(tree.root.findAllByType('VoiceEntry')).toHaveLength(0);
   } finally {
     await act(async () => tree?.unmount());
     AppState.currentState = originalState;

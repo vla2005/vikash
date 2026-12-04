@@ -43,6 +43,7 @@ function AppContent() {
   const fontsReady = useAppFonts();
   const recovery = useRecoveryLink();
   const ready = fontsReady && recovery.ready;
+  const publicRecovery = ['reset', 'forgot'].includes(recovery.route?.kind);
   const [showSplash, setShowSplash] = useState(Platform.OS !== 'web');
   const finishSplash = useCallback(() => setShowSplash(false), []);
   return (
@@ -88,6 +89,7 @@ function AppContent() {
                     {VoiceEntryModal && <VoiceEntryModal />}
                   </OnboardingProvider>
                 )}
+                {VoiceEntryModal && publicRecovery && <VoiceEntryModal standalone />}
               </ToastProvider>
             ) : (
               <AppSkeleton />
