@@ -1,6 +1,6 @@
 import AppIntents
 #if !VOICE_ENTRY_EXTENSION
-import VikashVoiceEntry
+internal import VikashVoiceEntry
 #endif
 
 @available(iOS 18.0, *)
