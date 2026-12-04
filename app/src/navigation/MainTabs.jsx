@@ -8,6 +8,7 @@ import DockProvider from '../components/silver/DockProvider';
 import DockBackdrop from '../components/silver/DockBackdrop';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AppState,
   BackHandler,
   Platform,
   StatusBar,
@@ -47,6 +48,7 @@ import AssistantExperience from '../components/assistant/AssistantExperience';
 import ScreenTransition from '../components/ScreenTransition';
 import { createTransaction } from '../services/transactions';
 import { subscribeFinancialChanges } from '../services/financialChanges';
+import { voiceEntryNative } from '../services/voiceEntryNative';
 
 export default function MainTabs({ navigation }) {
   const styles = useThemeStyles(createStyles);
@@ -239,6 +241,25 @@ export default function MainTabs({ navigation }) {
     retryDebts();
   }, [retryAccounts, retryCards, retryDebts]);
   useEffect(() => subscribeFinancialChanges(refreshFinancialData), [refreshFinancialData]);
+  const profileId = onboarding?.session?.user?.uuid;
+  useEffect(() => {
+    if (Platform.OS !== 'ios' || !profileId) return;
+    const native = voiceEntryNative();
+    if (!native?.takeApplePayFinancialChange) return;
+    let mounted = true;
+    const check = state => {
+      if (state !== 'active') return;
+      native.takeApplePayFinancialChange(profileId).then(changed => {
+        if (mounted && changed) refreshFinancialData();
+      }).catch(() => {});
+    };
+    const subscription = AppState.addEventListener('change', check);
+    check(AppState.currentState);
+    return () => {
+      mounted = false;
+      subscription.remove();
+    };
+  }, [profileId, refreshFinancialData]);
   function closeDeletedDetails() {
     setItemDetails(null);
     refreshFinancialData();
@@ -696,6 +717,7 @@ export default function MainTabs({ navigation }) {
     return (
       <ProfileScreen
         profile={onboarding?.profile}
+        session={onboarding?.session}
         onBack={() => setProfileVisible(false)}
         onLogout={onboarding.logout}
         onEdit={() => setProfileForm('edit')}

@@ -22,15 +22,21 @@ public class ReviewedTransactionService {
     private final ObjectMapper json;
     @Transactional
     public void confirm(ReviewedTransactionRequest request) {
-        var user = auth.getCurrentUser();
-        // Serialize confirmations for this user, including across API instances.
-        users.findByUuidForUpdate(user.getUuid())
-            .orElseThrow(() -> new InvalidTransactionException("Usuário não encontrado."));
         String hash;
         try {
             hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                 .digest(json.writeValueAsBytes(List.of(request.transcription(), request.analysis()))));
         } catch (NoSuchAlgorithmException ex) { throw new IllegalStateException(ex); }
+        confirmImported(request, hash);
+    }
+
+    // For imports, the receipt identifies the original payment regardless of its AI category.
+    @Transactional
+    public void confirmImported(ReviewedTransactionRequest request, String hash) {
+        var user = auth.getCurrentUser();
+        // Serialize confirmations for this user, including across API instances.
+        users.findByUuidForUpdate(user.getUuid())
+            .orElseThrow(() -> new InvalidTransactionException("Usuário não encontrado."));
         var existing = receipts.findByUserIdAndRequestId(user.getId(), request.requestId());
         if (existing.isPresent()) {
             if (!existing.get().getPayloadHash().equals(hash)) {
