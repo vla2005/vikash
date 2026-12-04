@@ -66,6 +66,20 @@ test('nativo acumula segmentos finais sem duplicar as hipoteses parciais', async
   expect(removed.every(remove => remove.mock.calls.length === 1)).toBe(true);
 });
 
+test('o atalho iOS finaliza após a fala e prefere transcrição no aparelho', async () => {
+  jest.replaceProperty(Platform, 'OS', 'ios');
+  native.supportsOnDeviceRecognition.mockReturnValueOnce(true);
+  const service = createNativeRecognition(callbacks(), {
+    continuous: false,
+    preferOnDevice: true,
+  });
+  await service.start();
+  expect(native.start).toHaveBeenCalledWith(expect.objectContaining({
+    continuous: false, requiresOnDeviceRecognition: true,
+  }));
+  service.dispose();
+});
+
 test('cancelar enquanto aguarda permissao impede iniciar microfone depois', async () => {
   let resolve;
   native.requestPermissionsAsync.mockReturnValue(new Promise(done => { resolve = done; }));

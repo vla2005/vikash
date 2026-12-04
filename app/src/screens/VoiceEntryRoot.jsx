@@ -65,7 +65,7 @@ export default function VoiceEntryRoot() {
     </SafeAreaProvider>
   );
 }
-function VoiceEntry() {
+export function VoiceEntry({ onDismiss }) {
   const auth = useOnboarding(),
     { colors } = useTheme(),
     insets = useSafeAreaInsets();
@@ -80,9 +80,10 @@ function VoiceEntry() {
     AppState.currentState === 'active',
   );
   const native = voiceEntryNative();
+  const finish = onDismiss ?? (() => native?.finish());
   const [remote, setRemote] = useState(false);
   const recognitionOptions = useMemo(
-    () => ({ preferOnDevice: !remote }),
+    () => ({ preferOnDevice: !remote, continuous: false }),
     [remote],
   );
   const voice = useVoiceTranscription(
@@ -123,7 +124,7 @@ function VoiceEntry() {
       motion.remove();
       state.remove();
     };
-    // Activity destruction owns final cleanup; no audio survives this surface.
+    // The transcription hook disposes the microphone when this screen unmounts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
@@ -204,13 +205,13 @@ function VoiceEntry() {
     request.current?.abort();
     generation.current++;
     Keyboard.dismiss();
-    if (reduceMotion) native?.finish();
+    if (reduceMotion) finish();
     else {
       fade.set(
         withTiming(0, { duration: 160, reduceMotion: ReduceMotion.System }),
       );
       clearTimeout(closeTimer.current);
-      closeTimer.current = setTimeout(() => native?.finish(), 160);
+      closeTimer.current = setTimeout(finish, 160);
     }
   }
   function start() {
@@ -287,7 +288,7 @@ function VoiceEntry() {
       }
       if (!mounted.current || generation.current !== id) return;
       setPhase('success');
-      successTimer.current = setTimeout(() => native.finish(), 1200);
+      successTimer.current = setTimeout(finish, 1200);
     } catch (failure) {
       if (!mounted.current || generation.current !== id) return;
       const rejected = [400, 409, 422].includes(failure.status);
@@ -366,7 +367,8 @@ function VoiceEntry() {
     request.current?.abort();
     generation.current++;
     Keyboard.dismiss();
-    native?.openApp();
+    if (onDismiss) onDismiss();
+    else native?.openApp();
   }
   return (
     <Animated.View style={[styles.root, surfaceStyle]}>

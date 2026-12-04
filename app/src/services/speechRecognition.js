@@ -63,7 +63,7 @@ export function createSpeechRecognition(callbacks, options) {
       if (cancelled) { return; }
       if (!foreground) { callbacks.onError('background'); return; }
       const android = Platform.OS === 'android';
-      const onDevice = android && options?.preferOnDevice && module.supportsOnDeviceRecognition();
+      const onDevice = options?.preferOnDevice && module.supportsOnDeviceRecognition();
       const service = android && !onDevice ? androidRecognitionService(module) : undefined;
       if (!onDevice && !service && !module.isRecognitionAvailable()) { callbacks.onError('service-not-allowed'); return; }
       recognitionStarted = true;
@@ -72,7 +72,7 @@ export function createSpeechRecognition(callbacks, options) {
           lang: 'pt-BR', interimResults: true, maxAlternatives: 1,
           // No Android, o serviço captura o microfone diretamente e finaliza após a fala.
           // O modo contínuo usa um fluxo de áudio que nem todos os serviços aceitam.
-          continuous: !android, addsPunctuation: !android,
+          continuous: options?.continuous ?? !android, addsPunctuation: !android,
           // Omitir recordingOptions: persist já é false por padrão no Android e iOS.
           ...(service ? { androidRecognitionServicePackage: service } : {}),
           ...(onDevice ? { requiresOnDeviceRecognition: true } : {}),

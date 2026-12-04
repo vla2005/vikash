@@ -1,4 +1,8 @@
 /* eslint-env jest */
+jest.mock('expo', () => ({
+  requireOptionalNativeModule: jest.fn(() => null),
+}));
+
 // O armazenamento nativo precisa de um aparelho. Cada teste pode substituir este mock.
 jest.mock('expo-secure-store', () => ({
   canUseBiometricAuthentication: jest.fn(() => false),

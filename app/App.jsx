@@ -21,6 +21,10 @@ import ForgotPasswordScreen from './src/screens/ForgotPasswordScreen';
 import ResetPasswordScreen from './src/screens/ResetPasswordScreen';
 import VerifyEmailScreen from './src/screens/VerifyEmailScreen';
 
+const VoiceEntryModal = Platform.OS === 'ios'
+  ? require('./src/components/VoiceEntryModal').default
+  : null;
+
 export default function App() {
   return (
     <>
@@ -81,6 +85,7 @@ function AppContent() {
                       }
                     />}
                     {recovery.route?.kind !== 'verify-email' && <BiometricEnrollmentPrompt />}
+                    {VoiceEntryModal && <VoiceEntryModal />}
                   </OnboardingProvider>
                 )}
               </ToastProvider>

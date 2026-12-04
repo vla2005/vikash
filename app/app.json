@@ -89,7 +89,8 @@
         }
       ],
       "./plugins/withAndroidReleaseApks",
-      "./plugins/withVoiceEntryShortcut"
+      "./plugins/withVoiceEntryShortcut",
+      "./plugins/withVoiceEntryControl"
     ]
   }
 }

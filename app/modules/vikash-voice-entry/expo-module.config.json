@@ -1,7 +1,11 @@
 {
   "platforms": [
-    "android"
+    "android",
+    "apple"
   ],
+  "apple": {
+    "modules": ["VikashVoiceEntryModule"]
+  },
   "android": {
     "modules": [
       "expo.modules.vikashvoiceentry.VikashVoiceEntryModule"

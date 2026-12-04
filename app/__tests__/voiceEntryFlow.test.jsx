@@ -1,7 +1,7 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { AccessibilityInfo } from 'react-native';
-import VoiceEntryRoot from '../src/screens/VoiceEntryRoot';
+import VoiceEntryRoot, { VoiceEntry } from '../src/screens/VoiceEntryRoot';
 import {
   previewVoiceEntry,
   confirmVoiceEntry,
@@ -221,6 +221,18 @@ test('opening the app cancels capture without saving', async () => {
   expect(mockVoice.cancel).toHaveBeenCalled();
   expect(mockNative.openApp).toHaveBeenCalledTimes(1);
   expect(previewVoiceEntry).not.toHaveBeenCalled();
+  expect(confirmVoiceEntry).not.toHaveBeenCalled();
+});
+
+test('the iOS surface returns to the app through its host when closed', async () => {
+  const onDismiss = jest.fn();
+  loadVoiceConsent.mockResolvedValue(true);
+  await act(async () => {
+    tree = renderer.create(<VoiceEntry onDismiss={onDismiss} />);
+  });
+  await press('Abrir app');
+  expect(onDismiss).toHaveBeenCalledTimes(1);
+  expect(mockNative.openApp).not.toHaveBeenCalled();
   expect(confirmVoiceEntry).not.toHaveBeenCalled();
 });
 test('re-recording discards an unfinished analysis without saving stale data', async () => {
