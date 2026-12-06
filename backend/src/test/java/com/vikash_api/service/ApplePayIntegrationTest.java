@@ -27,6 +27,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,7 +47,10 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:apple-pay;DB_CLOSE_DELAY=-1")
+@SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:h2:mem:apple-pay;DB_CLOSE_DELAY=-1",
+        "spring.jpa.open-in-view=true"
+})
 @AutoConfigureMockMvc
 class ApplePayIntegrationTest {
     private static final String SETTINGS = "/api/apple-pay/settings";
@@ -107,6 +112,48 @@ class ApplePayIntegrationTest {
     }
 
     @Test
+    void uncertainPurchaseIsSavedBeforeAnOptionalDescription() throws Exception {
+        var credential = enable();
+        var body = purchaseBody("BRL");
+        when(ai.analyzeApplePay(contains("Mercado"), any())).thenAnswer(call -> {
+            assertBalance("74.50");
+            return null;
+        });
+        var response = mvc.perform(purchase(credential, body).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.needsDescription").value(true))
+                .andExpect(jsonPath("$.credit").value(false)).andReturn();
+        String uuid = json.readTree(response.getResponse().getContentAsString()).get("uuid").asText();
+        assertBalance("74.50");
+        String details = "/api/transaction/details?uuid=" + uuid;
+        mvc.perform(get(details).header("Authorization", bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.applePayNeedsDescription").value(true));
+        String review = "/api/apple-pay/reviews/" + uuid;
+        mvc.perform(get(review).header("Authorization", bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.credit").value(false));
+        String description = json.writeValueAsString(Map.of("description", "Livro de Java"));
+        mvc.perform(put(review).header("Authorization", credential).contentType(MediaType.APPLICATION_JSON)
+                .content(description)).andExpect(status().isUnauthorized());
+        var category = new CustomCategoryEntity();
+        category.setUser(account.getUser());
+        category.setName("Livros");
+        category.setIcon("book");
+        category.setColor("#123456");
+        category = categories.saveAndFlush(category);
+        when(ai.analyzeApplePay(contains("Livro de Java"), any())).thenReturn(new AiAnalysisResponse(
+                null, null, null, null, null, null, null, null, null, category.getUuid(), null, List.of()));
+        mvc.perform(put(review).header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                .content(description)).andExpect(status().isNoContent());
+        mvc.perform(get(details).header("Authorization", bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.description").value("Livro de Java"))
+                .andExpect(jsonPath("$.category.name").value("Livros"))
+                .andExpect(jsonPath("$.applePayNeedsDescription").value(false));
+        mvc.perform(purchase(credential, body).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.uuid").value(uuid))
+                .andExpect(jsonPath("$.needsDescription").value(false));
+        assertBalance("74.50");
+    }
+
+    @Test
     void geminiCategorizesPaymentWithoutChangingItsAmountOrDestination() throws Exception {
         var category = new CustomCategoryEntity();
         category.setUser(account.getUser());
@@ -119,7 +166,8 @@ class ApplePayIntegrationTest {
                 UUID.randomUUID(), null, null, null, category.getUuid(), 1, List.of()));
         var credential = enable();
         var purchase = purchaseBody("BRL");
-        mvc.perform(purchase(credential, purchase)).andExpect(status().isNoContent());
+        mvc.perform(purchase(credential, purchase).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.needsDescription").value(false));
         mvc.perform(purchase(credential, purchase)).andExpect(status().isNoContent());
         var expense = transactions.findAll().stream().filter(entry -> account.getId().equals(entry.getAccount().getId()))
                 .findFirst().orElseThrow();
@@ -130,6 +178,28 @@ class ApplePayIntegrationTest {
         assertThat(expense.getCustomCategory()).isNotNull();
         assertBalance("74.50");
         verify(ai, times(1)).analyzeApplePay(contains("Mercado"), any());
+    }
+
+    @Test
+    void descriptionReviewPreservesAManualEditMadeWhileGeminiIsRunning() throws Exception {
+        var response = mvc.perform(purchase(enable(), purchaseBody("BRL")).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk()).andReturn();
+        UUID uuid = UUID.fromString(json.readTree(response.getResponse().getContentAsString()).get("uuid").asText());
+        Long userId = account.getUser().getId();
+        when(ai.analyzeApplePay(contains("Anotação nova"), any())).thenAnswer(call -> {
+            CompletableFuture.runAsync(() -> {
+                var expense = transactions.findByUuidAndUserId(uuid, userId).orElseThrow();
+                expense.setDescription("Correção manual");
+                transactions.saveAndFlush(expense);
+            }).get(5, TimeUnit.SECONDS);
+            return null;
+        });
+        mvc.perform(put("/api/apple-pay/reviews/" + uuid).header("Authorization", bearer)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"description\":\"Anotação nova\"}"))
+                .andExpect(status().isNotFound());
+        assertThat(transactions.findByUuidAndUserId(uuid, userId).orElseThrow().getDescription())
+                .isEqualTo("Correção manual");
+        assertBalance("74.50");
     }
 
     @Test
@@ -171,6 +241,16 @@ class ApplePayIntegrationTest {
         assertThat(posted).hasSize(1);
         assertThat(posted.getFirst().getAmount()).isEqualByComparingTo("15.00");
         assertThat(posted.getFirst().getCreditCardInvoice().getCreditCard().getId()).isEqualTo(card.getId());
+        var details = "/api/credit-card-purchase?uuid=" + entry.getUuid();
+        mvc.perform(get(details).header("Authorization", bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.applePayNeedsDescription").value(true));
+        mvc.perform(put("/api/apple-pay/reviews/" + entry.getUuid()).header("Authorization", bearer)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"description\":\"Café e pão de queijo\"}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get(details).header("Authorization", bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.applePayNeedsDescription").value(false))
+                .andExpect(jsonPath("$.description").value("Café e pão de queijo"));
+        assertThat(installments.findByPurchaseId(entry.getId())).hasSize(1);
         assertBalance("100.00");
     }
 

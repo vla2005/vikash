@@ -46,6 +46,7 @@ import com.vikash_api.repositories.AccountRepository;
 import com.vikash_api.repositories.CustomCategoryRepository;
 import com.vikash_api.repositories.DefaultCategoryRepository;
 import com.vikash_api.repositories.TransactionRepository;
+import com.vikash_api.repositories.VoiceEntryReceiptRepository;
 
 import lombok.RequiredArgsConstructor;
 import jakarta.persistence.EntityManager;
@@ -72,6 +73,7 @@ public class TransactionService {
     private final PlatformTransactionManager transactionManager;
     private final AiUsageService aiUsageService;
     private final DebtService debtService;
+    private final VoiceEntryReceiptRepository voiceReceipts;
     /** No financial write, including when the analysis contains missing fields. */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public AiAnalysisResponse preview(TransactionRequest request) {
@@ -84,12 +86,12 @@ public class TransactionService {
     }
 
     @Transactional
-    public void saveReviewed(com.vikash_api.dtos.requests.ReviewedTransactionRequest request) {
+    public UUID saveReviewed(com.vikash_api.dtos.requests.ReviewedTransactionRequest request) {
         var analysis = request.analysis();
         if (analysis.type() != TransactionType.INCOME && analysis.type() != TransactionType.EXPENSE) {
             throw new InvalidTransactionException("O atalho registra receitas e despesas. Use o app para transferências e faturas.");
         }
-        saveAnalysis(new TransactionRequest(request.transcription()), analysis);
+        return saveAnalysis(new TransactionRequest(request.transcription()), analysis);
     }
 
     @Transactional(readOnly = true)
@@ -117,7 +119,9 @@ public class TransactionService {
                 transaction.getType(), transaction.getPaymentMethod(), transaction.getOccurredAt(),
                 accountSummary(transaction.getAccount()), accountSummary(transaction.getDestinationAccount()), category,
                 creditCard, invoice == null ? null : invoice.getUuid(), transaction.getTranscription(),
-                transaction.getCreatedAt(), transaction.getUpdatedAt(), transaction.getDebt() != null);
+                transaction.getCreatedAt(), transaction.getUpdatedAt(), transaction.getDebt() != null,
+                category == null && voiceReceipts.existsByUserIdAndFinancialUuidAndApplePayPendingMerchant(
+                        user.getId(), uuid, transaction.getDescription()));
     }
 
     private AccountSummaryResponse accountSummary(AccountEntity account) {

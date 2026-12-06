@@ -17,6 +17,7 @@ import com.vikash_api.entities.CustomCategoryEntity;
 import com.vikash_api.repositories.CreditCardPurchaseRepository;
 import com.vikash_api.repositories.CreditCardInstallmentRepository;
 import com.vikash_api.repositories.CreditCardRepository;
+import com.vikash_api.repositories.VoiceEntryReceiptRepository;
 import com.vikash_api.enums.CreditCardInvoiceStatus;
 import com.vikash_api.exceptions.InvalidTransactionException;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +32,7 @@ public class CreditCardPurchaseService {
     private final CreditCardInvoiceService creditCardInvoiceService;
     private final AuthenticatedUserService authenticatedUserService;
     private final CreditCardRepository creditCardRepository;
+    private final VoiceEntryReceiptRepository voiceReceipts;
 
     @Transactional
     public void delete(UUID uuid) {
@@ -72,7 +74,9 @@ public class CreditCardPurchaseService {
         return new CreditCardPurchaseResponse(purchase.getUuid(), purchase.getDescription(), purchase.getAmount(),
                 purchase.getOccurredAt(), cardResponse, category, purchase.getTranscription(), purchase.getInstallmentCount(),
                 creditCardInstallmentRepository.findDetailsByPurchase(uuid, user.getId()),
-                purchase.getCreatedAt(), purchase.getUpdatedAt());
+                purchase.getCreatedAt(), purchase.getUpdatedAt(),
+                category == null && voiceReceipts.existsByUserIdAndFinancialUuidAndApplePayPendingMerchant(
+                        user.getId(), uuid, purchase.getDescription()));
     }
 
     @Transactional

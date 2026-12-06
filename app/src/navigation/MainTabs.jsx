@@ -50,7 +50,7 @@ import { createTransaction } from '../services/transactions';
 import { subscribeFinancialChanges } from '../services/financialChanges';
 import { voiceEntryNative } from '../services/voiceEntryNative';
 
-export default function MainTabs({ navigation }) {
+export default function MainTabs({ navigation, route }) {
   const styles = useThemeStyles(createStyles);
   const { colors, scheme } = useTheme();
   const [selected, setSelected] = useState('Home');
@@ -260,6 +260,26 @@ export default function MainTabs({ navigation }) {
       subscription.remove();
     };
   }, [profileId, refreshFinancialData]);
+  const requestedReview = route?.params?.applePayReview;
+  const reviewBlocked = itemEdit || voiceVisible || assistantVisible || profilesVisible || (profileVisible && profileForm);
+  const accessToken = onboarding?.session?.accessToken;
+  useEffect(() => {
+    if (!requestedReview || requestedReview.profileId !== profileId || !accessToken || reviewBlocked) return;
+    const controller = new AbortController();
+    const { loadApplePayReview } = require('../services/applePay');
+    loadApplePayReview(requestedReview.uuid, accessToken, controller.signal).then(review => {
+      if (controller.signal.aborted || !review) return;
+      runSceneUpdate(() => {
+        setProfileVisible(false);
+        setItemDetails({ uuid: review.uuid, purchase: review.credit === true, reviewRequest: Date.now() });
+      });
+    }).catch(failure => {
+      if (!controller.signal.aborted) showToast({ message: failure.message, type: 'error' });
+    }).finally(() => {
+      if (!controller.signal.aborted) navigation.setParams({ applePayReview: undefined });
+    });
+    return () => controller.abort();
+  }, [requestedReview, profileId, accessToken, reviewBlocked, navigation, showToast]);
   function closeDeletedDetails() {
     setItemDetails(null);
     refreshFinancialData();
@@ -848,6 +868,7 @@ export default function MainTabs({ navigation }) {
                         <CreditCardPurchaseDetailsScreen
                           key={itemDetails.uuid}
                           uuid={itemDetails.uuid}
+                          reviewRequest={itemDetails.reviewRequest}
                           selectedInvoiceUuid={itemDetails.invoiceUuid}
                           accessToken={onboarding?.session?.accessToken}
                           onBack={() => setItemDetails(null)}
@@ -861,6 +882,7 @@ export default function MainTabs({ navigation }) {
                         <TransactionDetailsScreen
                           key={itemDetails.uuid}
                           uuid={itemDetails.uuid}
+                          reviewRequest={itemDetails.reviewRequest}
                           accessToken={onboarding?.session?.accessToken}
                           onBack={() => setItemDetails(null)}
                           onDeleted={closeDeletedDetails}

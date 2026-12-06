@@ -22,7 +22,7 @@ export default function ConfirmationDialog({ visible, title, message, confirmTex
       <Pressable accessible={false} onPress={cancel} style={styles.backdrop} />
       <View accessibilityViewIsModal {...(Platform.OS === 'web' ? { role: 'dialog', 'aria-modal': true, 'aria-label': title } : {})}
         style={styles.card}>
-        <ScrollView bounces={false} contentContainerStyle={styles.content}>
+        <ScrollView bounces={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
           <View style={styles.heading}>
             <View style={[styles.symbol, { backgroundColor: danger ? colors.errorSoft : colors.primarySoft }]}>
               <Icon name={icon || (danger ? 'warning' : 'info')} size={25} color={accent} />

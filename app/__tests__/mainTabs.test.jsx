@@ -33,10 +33,12 @@ jest.mock('expo-crypto', () => ({ randomUUID: () => 'debt-id' }));
 import useToast from '../src/hooks/useToast';
 jest.mock('../src/hooks/useToast', () => { const showToast = jest.fn(); return { __esModule: true, default: () => ({ showToast }) }; });
 import { createCategory, deleteCategory, fetchCategories, updateCategory } from '../src/services/categories';
+import { loadApplePayReview } from '../src/services/applePay';
 
+jest.mock('../src/services/applePay', () => ({ loadApplePayReview: jest.fn() }));
 jest.mock('../src/services/categories', () => ({ createCategory: jest.fn(async values => ({ ...values })), deleteCategory: jest.fn(async () => null), fetchCategories: jest.fn(), updateCategory: jest.fn(async () => null) }));
 jest.mock('../src/contexts/OnboardingContext', () => {
-  const value = { session: { accessToken: 'test-access' }, profile: { name: 'Viktor Lucena' }, accounts: [], updateProfile: jest.fn(), changePassword: jest.fn() };
+  const value = { session: { accessToken: 'test-access', user: { uuid: 'profile' } }, profile: { name: 'Viktor Lucena' }, accounts: [], updateProfile: jest.fn(), changePassword: jest.fn() };
   return { useOnboarding: () => value };
 });
 
@@ -50,6 +52,28 @@ jest.mock('../src/hooks/useReducedMotion', () => () => true);
 jest.mock('../src/services/speechRecognition', () => ({ createSpeechRecognition: () => { throw Object.assign(new Error('Transcrição indisponível neste dispositivo.'), { code: 'recognition-unavailable' }); } }));
 
 let renderer;
+
+test('um aviso do Apple Pay aguarda fechar o assistente e abre o tipo atual da compra', async () => {
+  const navigation = { setParams: jest.fn() };
+  loadApplePayReview.mockReset().mockResolvedValue({ uuid: 'apple-pay', credit: true });
+  fetchCreditCardPurchaseDetails.mockResolvedValue({
+    uuid: 'apple-pay', description: 'Amazon', amount: 50, occurredAt: '2026-12-06T17:00:00',
+    creditCard: { uuid: 'card', lastFourDigits: 32 }, installments: [], installmentCount: 1,
+    applePayNeedsDescription: true,
+  });
+  await act(async () => { renderer = TestRenderer.create(<MainTabs navigation={navigation} />); });
+  await act(async () => button('Pergunte ao ViKash').props.onPress());
+  await act(async () => renderer.root.findByProps({ testID: 'assistant-presentation' }).props.onShow());
+  await act(async () => renderer.update(<MainTabs navigation={navigation}
+    route={{ params: { applePayReview: { uuid: 'apple-pay', profileId: 'profile' } } }} />));
+  expect(loadApplePayReview).not.toHaveBeenCalled();
+  await act(async () => button('Fechar assistente').props.onPress());
+  expect(loadApplePayReview).toHaveBeenCalledWith('apple-pay', 'test-access', expect.anything());
+  expect(renderer.root.findByType(CreditCardPurchaseDetailsScreen).props.uuid).toBe('apple-pay');
+  const dialog = renderer.root.findAllByType(ConfirmationDialog).find(node => node.props.title === 'O que você comprou?');
+  expect(dialog?.props.visible).toBe(true);
+  expect(navigation.setParams).toHaveBeenCalledWith({ applePayReview: undefined });
+});
 
 test('assistente abre entrada de pergunta sem abrir a captura; microfone continua independente', async () => {
   await act(async () => { renderer = TestRenderer.create(<MainTabs />); });

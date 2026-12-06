@@ -16,6 +16,7 @@ public record CreditCardPurchaseResponse(
     Integer installmentCount,
     List<CreditCardInstallmentResponse> installments,
     LocalDateTime createdAt,
-    LocalDateTime updatedAt
+    LocalDateTime updatedAt,
+    boolean applePayNeedsDescription
 ) {
 }

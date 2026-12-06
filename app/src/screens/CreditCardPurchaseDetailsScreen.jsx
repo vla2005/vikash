@@ -8,12 +8,13 @@ import useTransactionDetails from '../hooks/useTransactionDetails';
 import TranscriptionDisclosure from '../components/TranscriptionDisclosure';
 import DeleteTransactionButton from '../components/DeleteTransactionButton';
 import EditTransactionButton from '../components/EditTransactionButton';
+import ApplePayDescription from '../components/ApplePayDescription';
 import { formatCurrency } from '../utils/money';
 import { fontFamilyMedium, fontFamilyBold, fontFamily } from '../theme';
 
 const months = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const statuses = { OPEN: 'Em aberto', CLOSED: 'Fechada', PAID: 'Fatura paga' };
-export default function CreditCardPurchaseDetailsScreen({ uuid, accessToken, onBack, selectedInvoiceUuid, onOpenInvoice, onDeleted, onEdit }) {
+export default function CreditCardPurchaseDetailsScreen({ uuid, accessToken, onBack, selectedInvoiceUuid, onOpenInvoice, onDeleted, onEdit, reviewRequest }) {
   const s = useDetailStyles();
   const { colors } = useTheme();
   const local = useThemeStyles(createLocalStyles);
@@ -25,6 +26,9 @@ export default function CreditCardPurchaseDetailsScreen({ uuid, accessToken, onB
     {data && <>
       <Text style={s.section}>Informações da compra</Text>
       <View style={s.group}><CategoryRow category={data.category} /><DetailRow label="Cartão de crédito" value={creditCardLabel(data.creditCard)} institution={data.creditCard.financialInstitution} /></View>
+      {data.applePayNeedsDescription === true && <ApplePayDescription key={uuid} uuid={uuid}
+        amount={data.amount} merchant={data.description} accessToken={accessToken}
+        reviewRequest={reviewRequest} onSaved={state.retry} />}
       <View style={local.heading}><Text style={local.section}>Parcelamento</Text><View style={local.count}><Text style={local.countText}>{equalInstallments ? `${data.installmentCount}x de ${formatCurrency(data.installments[0].amount)}` : `${data.installmentCount} parcelas`}</Text></View></View>
       <Text style={local.hint}>Toque em uma parcela para ver a fatura.</Text>
       <View style={local.installments}>{data.installments.map(item => {
