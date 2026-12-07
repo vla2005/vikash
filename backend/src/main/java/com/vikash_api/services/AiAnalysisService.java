@@ -31,7 +31,6 @@ import tools.jackson.databind.ObjectMapper;
 public class AiAnalysisService {
     private final ObjectMapper objectMapper;
     private final RestClient restClient;
-    private final RestClient applePayClient;
     private final String apiUrl;
     private final String apiKey;
     @Value("${security.ai.max-input-bytes:100000}")
@@ -55,26 +54,18 @@ public class AiAnalysisService {
         this.apiUrl = apiUrl;
         this.apiKey = apiKey;
 
-        this.restClient = client(5_000, 30_000);
-        this.applePayClient = client(2_000, 5_000);
-    }
-
-    private static RestClient client(int connectTimeout, int readTimeout) {
         var factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(connectTimeout);
-        factory.setReadTimeout(readTimeout);
-        return RestClient.builder().requestFactory(factory).build();
+        factory.setConnectTimeout(5_000);
+        factory.setReadTimeout(30_000);
+
+        this.restClient = RestClient.builder()
+                .requestFactory(factory)
+                .build();
     }
 
-    public AiAnalysisResponse analyze(String transcription, AiAnalysisContext context) {
-        return analyze(transcription, context, restClient);
-    }
-
-    public AiAnalysisResponse analyzeApplePay(String payment, AiAnalysisContext context) {
-        return analyze(payment, context, applePayClient);
-    }
-
-    private AiAnalysisResponse analyze(String transcription, AiAnalysisContext context, RestClient client) {
+    public AiAnalysisResponse analyze(
+            String transcription,
+            AiAnalysisContext context) {
 
         long started = System.nanoTime();
         log.info("event=gemini.analysis.start model={}", modelName());
@@ -131,7 +122,7 @@ public class AiAnalysisService {
 
         try {
             log.info("event=gemini.request.send model={}", modelName());
-            response = client.post()
+            response = restClient.post()
                     .uri(apiUrl)
                     .header("x-goog-api-key", apiKey)
                     .contentType(MediaType.APPLICATION_JSON)

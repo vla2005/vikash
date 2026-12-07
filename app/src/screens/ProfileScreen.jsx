@@ -13,13 +13,12 @@ import ConfirmationDialog from '../components/ConfirmationDialog';
 import AppearanceSettings from '../components/AppearanceSettings';
 import BiometricSettings from '../components/BiometricSettings';
 import VoiceEntryTileSettings from '../components/VoiceEntryTileSettings';
-import ApplePaySettings from '../components/ApplePaySettings';
 import IconTile from '../components/IconTile';
 import useToast from '../hooks/useToast';
 import { getProfileInitials } from '../utils/profile';
 import { fontFamily, fontFamilyBold, fontFamilyMedium } from '../theme';
 
-export default function ProfileScreen({ profile, session, onBack, onLogout, onEdit, onPassword }) {
+export default function ProfileScreen({ profile, onBack, onLogout, onEdit, onPassword }) {
   const { colors } = useTheme();
   const s = useThemeStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -64,7 +63,6 @@ export default function ProfileScreen({ profile, session, onBack, onLogout, onEd
       </View>
       <AppearanceSettings />
       <VoiceEntryTileSettings />
-      <ApplePaySettings session={session} />
       <View style={s.securitySection}>
         <Text accessibilityRole="header" style={s.heading}>Segurança</Text>
         <View style={s.group}>

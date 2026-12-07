@@ -4,7 +4,6 @@ const path = require('node:path');
 
 const targetName = 'VoiceEntryControl';
 const intentName = 'OpenVoiceEntryIntent.swift';
-const applePayIntentName = 'RecordApplePayPurchaseIntent.swift';
 const widgetName = 'VoiceEntryControl.swift';
 const plistName = 'Info.plist';
 
@@ -14,15 +13,13 @@ module.exports = function withVoiceEntryControl(config) {
     const directory = path.join(result.modRequest.platformProjectRoot, targetName);
     const templates = path.join(__dirname, '../modules/vikash-voice-entry/ios/control');
     fs.mkdirSync(directory, { recursive: true });
-    for (const fileName of [intentName, applePayIntentName, widgetName, plistName]) {
+    for (const fileName of [intentName, widgetName, plistName]) {
       fs.copyFileSync(path.join(templates, fileName), path.join(directory, fileName));
     }
 
-    const app = project.getFirstTarget();
-    const rootGroup = project.getFirstProject().firstProject.mainGroup;
-    project.addSourceFile(`${targetName}/${applePayIntentName}`, { target: app.uuid }, rootGroup);
     if (project.findTargetKey(`"${targetName}"`)) return result;
 
+    const app = project.getFirstTarget();
     // node-xcode adds the dependency only if these sections already exist.
     const objects = project.hash.project.objects;
     objects.PBXContainerItemProxy ??= {};
@@ -51,6 +48,7 @@ module.exports = function withVoiceEntryControl(config) {
       });
     }
 
+    const rootGroup = project.getFirstProject().firstProject.mainGroup;
     project.addBuildPhase([], 'PBXSourcesBuildPhase', 'Sources', extension.uuid);
     project.addSourceFile(`${targetName}/${widgetName}`, { target: extension.uuid }, rootGroup);
     const intent = project.addSourceFile(`${targetName}/${intentName}`, { target: app.uuid }, rootGroup);
