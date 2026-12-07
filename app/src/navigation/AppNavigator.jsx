@@ -1,7 +1,6 @@
 import { useTheme } from '../contexts/ThemeContext';
-import React, { useEffect, useState } from 'react';
-import { AppState, Platform } from 'react-native';
-import { DefaultTheme, DarkTheme, NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
+import React from 'react';
+import { DefaultTheme, DarkTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import LoginScreen from '../screens/LoginScreen';
 import RegisterScreen from '../screens/RegisterScreen';
@@ -18,7 +17,6 @@ import ProtectedScreen from './ProtectedScreen';
 import SessionRetry from '../components/SessionRetry';
 import { AppSkeleton } from '../components/Skeleton';
 import useReducedMotion from '../hooks/useReducedMotion';
-import { voiceEntryNative } from '../services/voiceEntryNative';
 
 const Stack = createNativeStackNavigator();
 
@@ -34,35 +32,9 @@ export default function AppNavigator({ initialRouteName = 'Home' }) {
   const theme = { ...baseTheme, colors: { ...baseTheme.colors, background: colors.background, primary: colors.primary, text: colors.text, card: colors.surface, border: colors.border } };
   const { ready, restoreError, retryRestore, sessionEpoch, session, sessionStartRoute } = useOnboarding();
   const reducedMotion = useReducedMotion();
-  const navigation = useNavigationContainerRef();
-  const [navigationReady, setNavigationReady] = useState(false);
-  const profileId = session?.user?.uuid;
-  const hasSession = !!session?.accessToken;
-  useEffect(() => {
-    if (Platform.OS !== 'ios' || !navigationReady || !profileId || !hasSession) return;
-    const native = voiceEntryNative();
-    if (!native?.takeApplePayReview) return;
-    let active = true;
-    const check = (state = AppState.currentState) => {
-      if (state !== 'active' || !navigation.isReady()) return;
-      native.takeApplePayReview(profileId).then(uuid => {
-        if (active && uuid && navigation.isReady()) {
-          navigation.navigate('Home', { applePayReview: { uuid, profileId } });
-        }
-      }).catch(() => {});
-    };
-    const foreground = AppState.addEventListener('change', check);
-    const notification = native.addListener('onApplePayReview', () => check());
-    check();
-    return () => {
-      active = false;
-      notification.remove();
-      foreground.remove();
-    };
-  }, [navigation, navigationReady, profileId, hasSession, sessionEpoch]);
   if (!ready) { return <AppSkeleton />; }
   if (restoreError) { return <SessionRetry message={restoreError} onRetry={retryRestore} />; }
-  return <NavigationContainer key={sessionEpoch} ref={navigation} onReady={() => setNavigationReady(true)} theme={theme}>
+  return <NavigationContainer key={sessionEpoch} theme={theme}>
     <Stack.Navigator initialRouteName={session ? sessionStartRoute : initialRouteName} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background }, animation: reducedMotion ? 'none' : 'slide_from_right', animationDuration: 360 }}>
       <Stack.Screen name="Home" component={ProtectedHome} />
       <Stack.Screen name="Login" component={LoginScreen} />

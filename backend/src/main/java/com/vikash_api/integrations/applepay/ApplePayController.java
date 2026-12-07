@@ -37,33 +37,15 @@ public class ApplePayController {
     }
 
     @PostMapping("/purchases")
-    public ResponseEntity<ImportResult> importPurchase(
-            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization,
-            @RequestHeader(name = HttpHeaders.ACCEPT, required = false) String accept,
-            @Valid @RequestBody Purchase purchase) {
-        var result = applePay.importPurchase(authorization, purchase);
-        // Installed versions before description review expect a 204 response.
-        return "application/json".equals(accept)
-                ? ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(result)
-                : ResponseEntity.noContent().build();
-    }
-
-    @PutMapping("/reviews/{uuid}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void describe(@PathVariable UUID uuid, @Valid @RequestBody DescriptionReview review) {
-        applePay.describe(uuid, review.description().strip());
-    }
-
-    @GetMapping("/reviews/{uuid}")
-    public ImportResult review(@PathVariable UUID uuid) {
-        return applePay.review(uuid);
+    public void importPurchase(@RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @Valid @RequestBody Purchase purchase) {
+        applePay.importPurchase(authorization, purchase);
     }
 
     public record Destination(@NotNull UUID destinationUuid, @NotNull PaymentMethod kind) {}
     public record Settings(boolean enabled, UUID destinationUuid, PaymentMethod kind, UUID activationId) {}
     public record Activation(UUID activationId, String credential) {}
-    public record ImportResult(UUID uuid, boolean credit, boolean needsDescription) {}
-    public record DescriptionReview(@NotBlank @Size(max = 255) String description) {}
 
     public record Purchase(
             @NotNull UUID requestId,

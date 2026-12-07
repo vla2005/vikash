@@ -22,8 +22,7 @@ public record TransactionResponse(
     String transcription,
     LocalDateTime createdAt,
     LocalDateTime updatedAt,
-    boolean debtPayment,
-    boolean applePayNeedsDescription
+    boolean debtPayment
 ) {
 
 }

@@ -51,17 +51,3 @@ export async function disableApplePay(native, profileId, token) {
   // The revoked credential is already unusable if iOS cannot remove its local copy.
   await native.disableApplePay(profileId, API_BASE_URL).catch(() => {});
 }
-
-export function describeApplePayPurchase(uuid, description, token) {
-  return putJson(`/api/apple-pay/reviews/${encodeURIComponent(uuid)}`, { description }, token, {
-    conflictMessage: 'A compra mudou. Atualize os detalhes e tente novamente.',
-  });
-}
-
-export async function loadApplePayReview(uuid, token, signal) {
-  const response = await authenticatedFetch(`/api/apple-pay/reviews/${encodeURIComponent(uuid)}`, { signal }, token);
-  if (response.status === 404) return null;
-  if (!response.ok) throw new ApiError('Não foi possível abrir esta compra. Confira o extrato.', response.status);
-  const review = await response.json();
-  return review?.uuid === uuid && review.needsDescription === true ? review : null;
-}

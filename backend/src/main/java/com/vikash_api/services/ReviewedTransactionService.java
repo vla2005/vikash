@@ -27,16 +27,12 @@ public class ReviewedTransactionService {
             hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                 .digest(json.writeValueAsBytes(List.of(request.transcription(), request.analysis()))));
         } catch (NoSuchAlgorithmException ex) { throw new IllegalStateException(ex); }
-        confirmWithReceipt(request, hash, null);
+        confirmImported(request, hash);
     }
 
     // For imports, the receipt identifies the original payment regardless of its AI category.
     @Transactional
-    public VoiceEntryReceiptEntity confirmImported(ReviewedTransactionRequest request, String hash, boolean needsDescription) {
-        return confirmWithReceipt(request, hash, needsDescription);
-    }
-
-    private VoiceEntryReceiptEntity confirmWithReceipt(ReviewedTransactionRequest request, String hash, Boolean needsDescription) {
+    public void confirmImported(ReviewedTransactionRequest request, String hash) {
         var user = auth.getCurrentUser();
         // Serialize confirmations for this user, including across API instances.
         users.findByUuidForUpdate(user.getUuid())
@@ -46,20 +42,12 @@ public class ReviewedTransactionService {
             if (!existing.get().getPayloadHash().equals(hash)) {
                 throw new InvalidTransactionException("Esta confirmação já foi usada com outros dados. Confira o extrato.");
             }
-            return existing.get();
+            return;
         }
-        var financialUuid = transactions.saveReviewed(request);
+        transactions.saveReviewed(request);
         var receipt = new VoiceEntryReceiptEntity();
         receipt.setUserId(user.getId()); receipt.setRequestId(request.requestId());
         receipt.setPayloadHash(hash); receipt.setCreatedAt(Instant.now());
-        if (needsDescription != null) {
-            receipt.setFinancialUuid(financialUuid);
-            receipt.setApplePayCredit(request.analysis().paymentMethod() == com.vikash_api.enums.PaymentMethod.CREDIT_CARD);
-            if (needsDescription) {
-                receipt.setApplePayPendingMerchant(request.analysis().description());
-                receipt.setApplePayAnalyzing(true);
-            }
-        }
-        return receipts.saveAndFlush(receipt);
+        receipts.saveAndFlush(receipt);
     }
 }

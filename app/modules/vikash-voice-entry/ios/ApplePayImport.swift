@@ -19,11 +19,6 @@ public enum ApplePayImport {
     let occurredAt: String
   }
 
-  private struct ImportResult: Decodable {
-    let uuid: UUID?
-    let needsDescription: Bool
-  }
-
   private enum ImportError: LocalizedError {
     case disabled, invalidPurchase, unavailable, storage
 
@@ -107,28 +102,22 @@ public enum ApplePayImport {
     var request = URLRequest(url: url, timeoutInterval: 12)
     request.httpMethod = "POST"
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-    request.setValue("application/json", forHTTPHeaderField: "Accept")
     request.setValue("ApplePay \(saved.credential)", forHTTPHeaderField: "Authorization")
     request.httpBody = try JSONEncoder().encode(purchase)
 
     let session = URLSession(configuration: .ephemeral)
     defer { session.finishTasksAndInvalidate() }
-    let result: (Data, URLResponse)
+    let response: URLResponse
     do {
-      result = try await session.data(for: request)
+      (_, response) = try await session.data(for: request)
     } catch let error as URLError where error.code == .networkConnectionLost || error.code == .timedOut {
       // Both attempts carry the same receipt ID, even if the first response was lost.
-      result = try await session.data(for: request)
+      (_, response) = try await session.data(for: request)
     }
-    let (data, response) = result
     guard let status = (response as? HTTPURLResponse)?.statusCode else { throw ImportError.unavailable }
     if status == 401 { throw ImportError.disabled }
-    guard status == 200 || status == 204 else { throw ImportError.unavailable }
+    guard status == 204 else { throw ImportError.unavailable }
     UserDefaults.standard.set(true, forKey: "vikash.apple-pay.refresh." + saved.profileId)
-    if status == 200, let receipt = try? JSONDecoder().decode(ImportResult.self, from: data),
-       receipt.needsDescription, let uuid = receipt.uuid {
-      await ApplePayReviewNotifications.schedule(uuid: uuid, profileId: saved.profileId)
-    }
   }
 
   private static func configuration() throws -> Configuration? {

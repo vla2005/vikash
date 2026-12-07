@@ -4,8 +4,7 @@
     "apple"
   ],
   "apple": {
-    "modules": ["VikashVoiceEntryModule"],
-    "appDelegateSubscribers": ["ApplePayNotificationSubscriber"]
+    "modules": ["VikashVoiceEntryModule"]
   },
   "android": {
     "modules": [

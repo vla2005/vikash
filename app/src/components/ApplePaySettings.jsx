@@ -35,8 +35,6 @@ function Enrollment({ native, session }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
-  const [notificationsAllowed, setNotificationsAllowed] = useState(false);
-  const [notificationMessage, setNotificationMessage] = useState('');
   const submitting = useRef(false);
   const { accessToken, user: { uuid: profileId } } = session;
 
@@ -63,26 +61,6 @@ function Enrollment({ native, session }) {
   }, [accessToken, attempt, loadApplePaySettings, native, profileId, saving]);
 
   const selected = options.find(option => option.value === destination);
-
-  useEffect(() => {
-    if (!enabled || !native.hasApplePayReviewNotifications) return;
-    let active = true;
-    native.hasApplePayReviewNotifications().then(allowed => {
-      if (active) setNotificationsAllowed(allowed);
-    }).catch(() => {});
-    return () => { active = false; };
-  }, [enabled, native]);
-
-  async function allowNotifications() {
-    setNotificationMessage('');
-    try {
-      const allowed = await native.requestApplePayReviewNotifications();
-      setNotificationsAllowed(allowed);
-      if (!allowed) setNotificationMessage('Permita as notificações do ViKash nos Ajustes do iPhone para receber avisos.');
-    } catch {
-      setNotificationMessage('Não foi possível solicitar permissão para os avisos.');
-    }
-  }
 
   async function toggle(next) {
     if (submitting.current || (next && !selected)) return;
@@ -139,11 +117,6 @@ function Enrollment({ native, session }) {
         )}
         {enabled && (
           <View style={styles.copy}>
-            {!!native.requestApplePayReviewNotifications && !notificationsAllowed && (
-              <PrimaryButton title="Ativar avisos de revisão" outlined onPress={allowNotifications} />
-            )}
-            <Text style={styles.caption}>Compras com categoria incerta ficam disponíveis para revisão no extrato.</Text>
-            <InlineNotice message={notificationMessage} />
             <Text accessibilityRole="header" style={styles.label}>Configure no app Atalhos</Text>
             {steps.map((step, index) => <Text key={step} style={styles.caption}>{index + 1}. {step}</Text>)}
             <PrimaryButton title="Abrir Atalhos" outlined onPress={() => {
